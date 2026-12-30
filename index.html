@@ -2043,6 +2043,7 @@ function genOverworld() {
   S.push({ fn: () => flag('boss_mirefang') ? null : new Mirefang(tc(20), tc(83)), x: 20, y: 83 });
 
   ensureReachable(m, S.map(s => [s.x, s.y]), 64, 52);
+  m.setO(29, 19, 0); // the Thornwood wayshrine is solid and plugged the only gap to tablet t_thorn
 
   const CAMPS = [
     ['moss', 40, 50, 3], ['moss', 72, 66, 2], ['moss', 20, 64, 3], ['moss', 90, 64, 2], ['moss', 52, 78, 2], ['moss', 78, 30, 2],
