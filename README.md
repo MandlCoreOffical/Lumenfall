@@ -9,7 +9,9 @@ This version has **Chapter I** and **Chapter II**.
 2. Under **Assets**, download **Lumenfall.html**.
 3. Double-click it. The game opens in your browser (Chrome, Edge or Firefox). There is nothing to install.
 
-You need a keyboard or a gamepad. The game also works without internet.
+Play with a keyboard, a gamepad or a touchscreen. The game also works without internet.
+
+**On a phone:** play it from the [MandlCore website](https://mandlcoreofficial.github.io/) and turn your phone sideways.
 
 ## Your progress
 
@@ -30,3 +32,5 @@ so you can carry on from another computer. Do not use your real name, and write 
 | Map | M | Back |
 | Journal and settings | Esc or P | Start |
 | Fullscreen | F | |
+
+On a touchscreen, the buttons appear on the screen: slide your left thumb to move, and tap things in menus.
