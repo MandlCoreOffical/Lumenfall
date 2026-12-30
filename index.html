@@ -8116,6 +8116,24 @@ function darkness() {
 function duskTint() { const c = G.clock; if (!G.map.outdoor) return 0; if (c > 16.5 && c < 20) return Math.sin((c - 16.5) / 3.5 * Math.PI) * 0.16; if (c > 4.5 && c < 7.5) return Math.sin((c - 4.5) / 3 * Math.PI) * 0.12; return 0; }
 
 // ---------- display ----------
+let VK = 1; // canvas pixels per art pixel
+const fine = v => Math.round(v * VK) / VK;
+// draws the world with the camera on a whole pixel (all art lines up), moved by the part that is left over
+function scrolled(ctx, fn) {
+  const x = fine(G.cam.x), y = fine(G.cam.y);
+  G.cam.ex = G.cam.x - x; G.cam.ey = G.cam.y - y; G.cam.sx = x; G.cam.sy = y;
+  G.cam.x = Math.floor(x); G.cam.y = Math.floor(y);
+  ctx.save(); ctx.translate(G.cam.x - x, G.cam.y - y); fn(); ctx.restore();
+  G.cam.x = x; G.cam.y = y;
+}
+// things round themselves to a whole pixel when they draw: give back what the rounding took
+function drawSmooth(e, ctx) {
+  // the camera follows the hero, so the hero is also measured against the exact camera: no trembling while walking
+  const hero = e === G.player, at = (v, c, off) => (hero ? fine(v - c - off) + c : fine(v)) - Math.round(v);
+  const dx = at(e.x, G.cam.sx, G.cam.ex), dy = at(e.y, G.cam.sy, G.cam.ey);
+  if (!dx && !dy) { e.draw(ctx); return; }
+  ctx.translate(dx, dy); e.draw(ctx); ctx.translate(-dx, -dy);
+}
 function resize() {
   const ww = innerWidth, wh = innerHeight;
   let s = Math.min(ww / W, wh / H); const si = Math.floor(s);
@@ -8123,6 +8141,11 @@ function resize() {
   const cw = Math.floor(W * s), ch = Math.floor(H * s), left = Math.floor((ww - cw) / 2), top = Math.floor((wh - ch) / 2);
   for (const c of [gameCanvas, uiCanvas]) { c.style.width = cw + 'px'; c.style.height = ch + 'px'; c.style.left = left + 'px'; c.style.top = top + 'px'; }
   const dpr = window.devicePixelRatio || 1;
+  // the world is drawn VK times bigger than its art, so it can scroll by less than one art pixel without shaking
+  const real = s * dpr; VK = clamp(Math.ceil(real - 0.01), 1, 6);
+  gameCanvas.width = W * VK; gameCanvas.height = H * VK;
+  gameCanvas.style.imageRendering = Math.abs(real / VK - Math.round(real / VK)) < 0.01 && real >= VK - 0.01 ? '' : 'auto';
+  gctx.setTransform(VK, 0, 0, VK, 0, 0); gctx.imageSmoothingEnabled = false;
   uiCanvas.width = Math.max(W, Math.round(cw * dpr)); uiCanvas.height = Math.max(H, Math.round(ch * dpr));
   uctx = uiCanvas.getContext('2d');
   uctx.setTransform(uiCanvas.width / W, 0, 0, uiCanvas.height / H, 0, 0);
@@ -8370,22 +8393,24 @@ function drawAmbient(ctx, dark) {
 }
 function drawWorld(ctx) {
   const sh = G.shake, ox = G.cam.x, oy = G.cam.y;
-  if (sh > 0) { G.cam.x = Math.round(ox + rr(-sh, sh)); G.cam.y = Math.round(oy + rr(-sh, sh)); }
+  if (sh > 0) { G.cam.x = ox + Math.round(rr(-sh, sh)); G.cam.y = oy + Math.round(rr(-sh, sh)); }
+  scrolled(ctx, () => {
   World.drawGround(ctx);
   const list = [];
   for (const e of G.ents) {
     if (e.dead && e !== G.player) continue;
     if (G.map.big && (Math.abs(e.x - ox - W / 2) > 330 || Math.abs(e.y - oy - H / 2) > 290) && !(e.x === 0 && e.y === 0)) continue;
-    if (e.layer === 0) e.draw(ctx);
+    if (e.layer === 0) drawSmooth(e, ctx);
     else if (e.layer === 2) continue;
     else list.push(e);
   }
   World.collectTall(list);
   list.sort((a, b) => a.y - b.y);
-  for (const e of list) e.draw(ctx);
+  for (const e of list) if (e.x == null) e.draw(ctx); else drawSmooth(e, ctx);
   drawParts(ctx, false);
-  for (const e of G.ents) if (e.layer === 2 && !e.dead) e.draw(ctx);
+  for (const e of G.ents) if (e.layer === 2 && !e.dead) drawSmooth(e, ctx);
   drawParts(ctx, true);
+  });
   const p = G.player;
   G.lights.push({ x: p.x, y: p.y - 8, r: G.map.outdoor ? 78 : 66 });
   const dark = darkness();
@@ -8401,9 +8426,8 @@ function drawTitleBG(ctx) {
   const m = World.maps[Math.floor((G.titleT || 0) / 24) % 2 ? 'wastes' : 'over'] || World.maps.over; if (!m) return;
   const prev = G.map; G.map = m;
   const t = (G.titleT || 0) * 6;
-  G.cam.x = Math.round(clamp(400 + t % 1400, 0, m.w * TS - W)); G.cam.y = Math.round(500 + Math.sin(t / 200) * 120);
-  World.drawGround(ctx);
-  const list = []; World.collectTall(list); list.sort((a, b) => a.y - b.y); for (const e of list) e.draw(ctx);
+  G.cam.x = clamp(400 + t % 1400, 0, m.w * TS - W); G.cam.y = 500 + Math.sin(t / 200) * 120;
+  scrolled(ctx, () => { World.drawGround(ctx); const list = []; World.collectTall(list); list.sort((a, b) => a.y - b.y); for (const e of list) e.draw(ctx); });
   ctx.fillStyle = 'rgba(40,20,60,0.35)'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = 'rgba(255,120,60,0.12)'; ctx.fillRect(0, 0, W, H);
   G.map = prev;
@@ -8426,12 +8450,25 @@ function render() {
 
 // ---------- loop ----------
 let lastT = performance.now(), acc = 0;
+// where everything was one step ago, so frames between two steps can show the place in between
+function remember() { G.cam.px = G.cam.fx; G.cam.py = G.cam.fy; for (const e of G.ents) { e._px = e.x; e._py = e.y; } }
+function renderBetween(k) {
+  if (G.state === 'title' || !G.map) { render(); return; }
+  const c = G.cam, cx = c.x, cy = c.y, moved = [];
+  const mid = (a, b) => a == null || Math.abs(b - a) > 24 ? b : a + (b - a) * k; // a big jump is a teleport: no sliding
+  if (c.fx != null) { c.x = mid(c.px, c.fx); c.y = mid(c.py, c.fy); }
+  if (k < 1) for (const e of G.ents) if (e._px != null && (e._px !== e.x || e._py !== e.y)) { moved.push(e, e.x, e.y); e.x = mid(e._px, e.x); e.y = mid(e._py, e.y); }
+  try { render(); }
+  finally { for (let i = 0; i < moved.length; i += 3) { moved[i].x = moved[i + 1]; moved[i].y = moved[i + 2]; } c.x = cx; c.y = cy; }
+}
 function frame(now) {
-  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; acc += dt;
+  let dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
+  if (Math.abs(dt - STEP) < 0.0025) dt = STEP; // a 60 Hz screen: exactly one step per frame
+  acc += dt;
   let n = 0;
-  while (acc >= STEP && n < 5) { tick(STEP); acc -= STEP; n++; }
-  if (n >= 5) acc = 0;
-  render();
+  while (acc > 1e-6 && n < 6) { remember(); tick(STEP); acc -= STEP; n++; }
+  if (acc > 0) acc = 0;
+  renderBetween(clamp(1 + acc / STEP, 0, 1));
   requestAnimationFrame(frame);
 }
 function init() {
