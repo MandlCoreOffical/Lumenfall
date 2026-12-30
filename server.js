@@ -184,6 +184,7 @@ http.createServer(async (req, res) => {
   if (url.startsWith('/api/')) return api(req, res, url.slice(5));
   if (req.method !== 'GET' && req.method !== 'HEAD') return text(405, 'Not allowed');
   if (url !== '/' && url !== '/index.html' && url !== '/download') return text(404, 'Not found');
+    if (url !== '/download' && !String(req.headers.referer || '').startsWith('https://mandlcoreoffical.github.io')) { res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end('404 Not found'); }
   if (!html) return text(500, 'Upload index.html next to server.js, then deploy again.');
   const head = { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff' };
   if (url === '/download') {
